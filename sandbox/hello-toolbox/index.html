@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JSON 格式化工具台</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f5f6f8;
+    --panel: #ffffff;
+    --text: #1c2430;
+    --muted: #5b6675;
+    --border: #d8dee7;
+    --accent: #2563eb;
+    --accent-text: #ffffff;
+    --ok: #15803d;
+    --danger: #b91c1c;
+    --code-bg: #f0f2f5;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f141a;
+      --panel: #171e27;
+      --text: #e6edf3;
+      --muted: #9aa7b8;
+      --border: #2b3642;
+      --accent: #60a5fa;
+      --accent-text: #0b1220;
+      --ok: #4ade80;
+      --danger: #f87171;
+      --code-bg: #0b1016;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 32px 16px;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.6 system-ui, "Segoe UI", "Microsoft YaHei", sans-serif;
+  }
+  main { max-width: 860px; margin: 0 auto; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .hint { color: var(--muted); margin: 0 0 20px; font-size: 13px; }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+  .panel-label { display: block; font-weight: 600; margin-bottom: 8px; }
+  textarea {
+    width: 100%;
+    min-height: 160px;
+    resize: vertical;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--code-bg);
+    color: var(--text);
+    font: 13px/1.55 ui-monospace, Consolas, "Courier New", monospace;
+  }
+  textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+  button {
+    font: inherit;
+    padding: 8px 16px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--text);
+    cursor: pointer;
+  }
+  button.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-text);
+    font-weight: 600;
+  }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  #status { min-height: 22px; margin: 10px 0 0; font-size: 13px; color: var(--muted); }
+  #status.ok { color: var(--ok); }
+  #status.error { color: var(--danger); }
+  #output {
+    min-height: 120px;
+    margin: 0;
+    padding: 12px;
+    overflow: auto;
+    white-space: pre;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--code-bg);
+    font: 13px/1.55 ui-monospace, Consolas, "Courier New", monospace;
+  }
+  #output:empty::before { content: "格式化结果会显示在这里"; color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <h1>JSON 格式化工具台</h1>
+  <p class="hint">粘贴 JSON → 点「格式化」→ 点「复制结果」。全部在本地浏览器完成，不联网、不装依赖。</p>
+
+  <section class="panel">
+    <label class="panel-label" for="input">输入 JSON</label>
+    <textarea id="input" spellcheck="false" placeholder='{"name":"dsh","tags":["workflow","toolbox"]}'></textarea>
+    <div class="actions">
+      <button id="formatBtn" class="primary" type="button">格式化</button>
+      <button id="copyBtn" type="button" disabled>复制结果</button>
+      <button id="clearBtn" type="button">清空</button>
+    </div>
+    <p id="status" role="status" aria-live="polite"></p>
+  </section>
+
+  <section class="panel">
+    <span class="panel-label" id="outputLabel">格式化结果</span>
+    <pre id="output" tabindex="0" aria-labelledby="outputLabel"></pre>
+  </section>
+</main>
+<script>
+(function () {
+  'use strict';
+  var input = document.getElementById('input');
+  var output = document.getElementById('output');
+  var statusEl = document.getElementById('status');
+  var formatBtn = document.getElementById('formatBtn');
+  var copyBtn = document.getElementById('copyBtn');
+  var clearBtn = document.getElementById('clearBtn');
+  var result = '';
+
+  function setStatus(text, kind) {
+    statusEl.textContent = text;
+    statusEl.className = kind || '';
+  }
+
+  function format() {
+    var raw = input.value;
+    if (!raw.trim()) {
+      result = '';
+      output.textContent = '';
+      copyBtn.disabled = true;
+      setStatus('请先粘贴一段 JSON。', 'error');
+      return;
+    }
+    try {
+      var parsed = JSON.parse(raw);
+      result = JSON.stringify(parsed, null, 2);
+      output.textContent = result;
+      copyBtn.disabled = false;
+      setStatus('格式化完成，可以复制了。', 'ok');
+    } catch (err) {
+      result = '';
+      output.textContent = '';
+      copyBtn.disabled = true;
+      setStatus('JSON 解析失败：' + (err && err.message ? err.message : '未知错误'), 'error');
+    }
+  }
+
+  function copy() {
+    if (!result) {
+      setStatus('还没有可复制的结果，请先点「格式化」。', 'error');
+      return;
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(result).then(function () {
+        setStatus('已复制到剪贴板。', 'ok');
+      }, function () {
+        fallbackCopy();
+      });
+    } else {
+      fallbackCopy();
+    }
+  }
+
+  function fallbackCopy() {
+    var ta = document.createElement('textarea');
+    ta.value = result;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    document.body.removeChild(ta);
+    setStatus(ok ? '已复制到剪贴板。' : '复制失败，请手动选中结果复制。', ok ? 'ok' : 'error');
+  }
+
+  function clearAll() {
+    input.value = '';
+    output.textContent = '';
+    result = '';
+    copyBtn.disabled = true;
+    setStatus('已清空。', '');
+    input.focus();
+  }
+
+  formatBtn.addEventListener('click', format);
+  copyBtn.addEventListener('click', copy);
+  clearBtn.addEventListener('click', clearAll);
+  input.addEventListener('keydown', function (e) {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+      e.preventDefault();
+      format();
+    }
+  });
+})();
+</script>
+</body>
+</html>

@@ -5,8 +5,10 @@
 退出码：0 全通过，1 有失败项。不修改任何文件。
 """
 import argparse
+import glob
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -19,6 +21,26 @@ STATES = None
 def check(ok, name, detail):
     print(f"[{'PASS' if ok else 'FAIL'}] {name}: {detail}")
     return ok
+
+
+def find_git():
+    """优先用 PATH 里的 git；找不到时回退到 GitHub Desktop 自带 git。
+
+    为什么要兜底：本机默认 git 可能不在某些会话的 PATH 中，而 GitHub Desktop
+    自带一份可用的 git；找不到时给出可读提示，不让守卫崩在 FileNotFoundError。
+    """
+    found = shutil.which("git")
+    if found:
+        return found
+    local = os.environ.get("LOCALAPPDATA", "")
+    if local:
+        pattern = os.path.join(
+            local, "GitHubDesktop", "app-*", "resources", "app", "git", "cmd", "git.exe"
+        )
+        candidates = sorted(glob.glob(pattern), reverse=True)
+        if candidates:
+            return candidates[0]
+    return None
 
 
 def main():
@@ -85,12 +107,22 @@ def main():
         js_msg = "未找到内联脚本"
     results.append(check(js_ok, "4 脚本语法", js_msg))
 
-    git = subprocess.run(
-        ["git", "-C", str(ROOT), "status", "--porcelain", "--", "workflow/约定.md", "refs/"],
-        capture_output=True, text=True,
-    )
-    dirty = [line for line in git.stdout.splitlines() if line.strip()]
-    results.append(check(not dirty, "5 无越界改动", "约定.md 与 refs/ 未改" if not dirty else f"发现改动: {dirty[:3]}"))
+    git_exe = find_git()
+    if not git_exe:
+        results.append(check(False, "5 无越界改动", "未找到 git；请保证 git 在 PATH，或安装 GitHub Desktop 提供自带 git"))
+    else:
+        try:
+            git = subprocess.run(
+                [git_exe, "-C", str(ROOT), "status", "--porcelain", "--", "workflow/约定.md", "refs/"],
+                capture_output=True, text=True,
+            )
+            if git.returncode != 0:
+                results.append(check(False, "5 无越界改动", f"git status 失败: {git.stderr.strip()[:200]}"))
+            else:
+                dirty = [line for line in git.stdout.splitlines() if line.strip()]
+                results.append(check(not dirty, "5 无越界改动", "约定.md 与 refs/ 未改" if not dirty else f"发现改动: {dirty[:3]}"))
+        except OSError as exc:
+            results.append(check(False, "5 无越界改动", f"无法执行 git: {exc}"))
 
     passed = sum(results)
     print(f"\n结果: {passed}/{len(results)} 通过")

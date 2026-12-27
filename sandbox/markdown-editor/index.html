@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<!-- 借鉴出处：refs/doocs-md.md:30, refs/doocs-md.md:31, refs/doocs-md.md:32 -->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Markdown 编辑器工具台</title>
+<style>
+:root {
+  --bg: #f4f6f9;
+  --surface: #ffffff;
+  --surface-muted: #eef1f5;
+  --border: #dde2e9;
+  --text: #1c2430;
+  --text-muted: #667085;
+  --accent: #2563eb;
+  --accent-strong: #1d4ed8;
+  --accent-contrast: #ffffff;
+  --accent-soft: #eaf1ff;
+  --code-bg: #f2f4f7;
+  --code-text: #b42318;
+  --quote-bg: #f7f9fc;
+  --quote-border: #93b4f5;
+  --danger: #b42318;
+  --shadow: 0 1px 2px rgba(16, 24, 40, .05), 0 10px 28px rgba(16, 24, 40, .06);
+  --radius: 14px;
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0e1116;
+    --surface: #161b22;
+    --surface-muted: #1d2430;
+    --border: #2b3441;
+    --text: #e6edf3;
+    --text-muted: #9198a1;
+    --accent: #6ea8fe;
+    --accent-strong: #8bb9ff;
+    --accent-contrast: #0b1220;
+    --accent-soft: #1b2a44;
+    --code-bg: #1f2630;
+    --code-text: #ffb4a8;
+    --quote-bg: #151c26;
+    --quote-border: #3d5a8f;
+    --danger: #ff8a80;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 12px 30px rgba(0, 0, 0, .35);
+    color-scheme: dark;
+  }
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  -webkit-font-smoothing: antialiased;
+}
+button { font: inherit; cursor: pointer; }
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 20px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font-weight: 700;
+  font-size: 15px;
+  flex: none;
+}
+.brand h1 { font-size: 16px; margin: 0; font-weight: 650; letter-spacing: .01em; white-space: nowrap; }
+.badge {
+  font-size: 12px;
+  color: var(--text-muted);
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 2px 9px;
+  white-space: nowrap;
+}
+.actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.btn {
+  padding: 8px 13px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 550;
+  transition: background .15s ease, border-color .15s ease, transform .05s ease;
+}
+.btn:hover { background: var(--surface-muted); }
+.btn:active { transform: translateY(1px); }
+.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-contrast); }
+.btn-primary:hover { background: var(--accent-strong); border-color: var(--accent-strong); }
+.btn-ghost { color: var(--text-muted); }
+.btn-ghost:hover { color: var(--danger); border-color: var(--danger); }
+
+.workspace {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px;
+  padding: 14px 20px 20px;
+}
+.pane {
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.pane-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  letter-spacing: .03em;
+  flex: none;
+}
+.pane-head .muted { font-weight: 400; letter-spacing: 0; white-space: nowrap; }
+#editor {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  border: 0;
+  outline: 0;
+  resize: none;
+  padding: 18px 20px;
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 14px;
+  line-height: 1.75;
+  tab-size: 2;
+}
+#editor::placeholder { color: var(--text-muted); opacity: .75; }
+#editor:focus-visible { box-shadow: inset 0 0 0 2px var(--accent-soft); }
+#preview { flex: 1; min-height: 0; overflow: auto; padding: 20px 24px 40px; }
+
+.markdown-body { font-size: 15px; line-height: 1.8; word-break: break-word; overflow-wrap: anywhere; }
+.markdown-body > :first-child { margin-top: 0; }
+.markdown-body > :last-child { margin-bottom: 0; }
+.markdown-body h1, .markdown-body h2, .markdown-body h3,
+.markdown-body h4, .markdown-body h5, .markdown-body h6 {
+  margin: 1.35em 0 .55em;
+  line-height: 1.3;
+  font-weight: 650;
+}
+.markdown-body h1 { font-size: 1.75em; padding-bottom: .35em; border-bottom: 1px solid var(--border); }
+.markdown-body h2 { font-size: 1.42em; }
+.markdown-body h3 { font-size: 1.2em; }
+.markdown-body h4 { font-size: 1.05em; }
+.markdown-body h5, .markdown-body h6 { font-size: .95em; color: var(--text-muted); }
+.markdown-body p { margin: .7em 0; }
+.markdown-body a { color: var(--accent); text-underline-offset: 3px; }
+.markdown-body a:hover { color: var(--accent-strong); }
+.markdown-body strong { font-weight: 680; }
+.markdown-body del { color: var(--text-muted); }
+.markdown-body code {
+  font-family: var(--mono);
+  font-size: .88em;
+  background: var(--code-bg);
+  color: var(--code-text);
+  padding: .15em .4em;
+  border-radius: 5px;
+}
+.markdown-body pre {
+  margin: 1em 0;
+  padding: 14px 16px;
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: auto;
+}
+.markdown-body pre code {
+  background: transparent;
+  color: var(--text);
+  padding: 0;
+  font-size: 13px;
+  line-height: 1.65;
+  white-space: pre;
+}
+.markdown-body blockquote {
+  margin: 1em 0;
+  padding: .55em 1em;
+  border-left: 3px solid var(--quote-border);
+  background: var(--quote-bg);
+  color: var(--text-muted);
+  border-radius: 0 8px 8px 0;
+}
+.markdown-body blockquote > :first-child { margin-top: 0; }
+.markdown-body blockquote > :last-child { margin-bottom: 0; }
+.markdown-body ul, .markdown-body ol { margin: .7em 0; padding-left: 1.6em; }
+.markdown-body li { margin: .3em 0; }
+.markdown-body hr { border: 0; border-top: 1px solid var(--border); margin: 1.6em 0; }
+
+/* 导出 .html 时的独立文档外壳（与页面共用同一套变量与正文样式） */
+body.export {
+  display: block;
+  height: auto;
+  min-height: 100vh;
+  overflow: auto;
+  padding: 32px 16px;
+}
+body.export .markdown-body {
+  max-width: 820px;
+  margin: 0 auto;
+  padding: 30px 34px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+@media (max-width: 820px) {
+  .workspace {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 12px;
+    padding: 12px;
+  }
+  .topbar { flex-wrap: wrap; padding: 10px 12px; }
+  .badge { display: none; }
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="logo" aria-hidden="true">M↓</span>
+    <h1>Markdown 编辑器</h1>
+    <span class="badge">本地草稿 · 不联网</span>
+  </div>
+  <div class="actions">
+    <button id="btn-export-md" class="btn" type="button">导出 .md</button>
+    <button id="btn-export-html" class="btn btn-primary" type="button">导出 .html</button>
+    <button id="btn-clear" class="btn btn-ghost" type="button">清空</button>
+  </div>
+</header>
+
+<main class="workspace">
+  <section class="pane" aria-label="Markdown 输入">
+    <div class="pane-head">
+      <span>Markdown</span>
+      <span id="status" class="muted" role="status" aria-live="polite">草稿已就绪</span>
+    </div>
+    <textarea id="editor" spellcheck="false" placeholder="在这里写 Markdown…" aria-label="Markdown 输入区"></textarea>
+  </section>
+  <section class="pane" aria-label="实时预览">
+    <div class="pane-head">
+      <span>预览</span>
+      <span id="counter" class="muted"></span>
+    </div>
+    <div id="preview" class="markdown-body"></div>
+  </section>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  var STORAGE_KEY = 'markdown-editor:draft:v1';
+  var editor = document.getElementById('editor');
+  var preview = document.getElementById('preview');
+  var statusEl = document.getElementById('status');
+  var counterEl = document.getElementById('counter');
+  var pageStyle = document.querySelector('style').textContent;
+
+  var SAMPLE = [
+    '# Markdown 编辑器',
+    '',
+    '左边写，右边看；草稿自动存在本机浏览器里，刷新页面也不会丢。',
+    '',
+    '## 支持的基础语法',
+    '',
+    '- **加粗**、*斜体*、`行内代码`、~~删除线~~',
+    '- [链接](https://commonmark.org/) 与引用块',
+    '- 有序 / 无序列表、分割线',
+    '',
+    '1. 标题（H1–H6）',
+    '2. 代码块与行内代码',
+    '3. 引用、列表、链接',
+    '',
+    '> 安全说明：渲染时先转义全部 HTML，再生成白名单标签。',
+    '> 直接输入 `<b>原始 HTML</b>` 不会被当作标签执行，只会原样显示。',
+    '',
+    '```js',
+    'const greeting = "你好，Markdown";',
+    'console.log(greeting);',
+    '```',
+    '',
+    '---',
+    '',
+    '试试把内容改一改，再点右上角导出 `.md` 或 `.html`。'
+  ].join('\n');
+
+  /* ---------- 净化渲染：先转义，再生成白名单标签 ---------- */
+
+  function escapeHtml(value) {
+    return String(value)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function safeUrl(raw) {
+    var url = String(raw).trim();
+    if (/^(https?:\/\/|mailto:|#)/i.test(url)) return url;
+    return '';
+  }
+
+  function renderInline(text) {
+    var codes = [];
+    var s = escapeHtml(text);
+
+    // 行内代码先抽成占位符，避免里面的符号被当成格式
+    s = s.replace(/`([^`\n]+)`/g, function (match, code) {
+      codes.push(code);
+      return '\u0000' + (codes.length - 1) + '\u0000';
+    });
+
+    // 链接：只放行 http(s)/mailto/锚点，拒绝 javascript: 等危险协议
+    s = s.replace(/\[([^\]]+)\]\(((?:[^()\s]|\([^()\s]*\))+)\)/g, function (match, label, url) {
+      var href = safeUrl(url);
+      if (!href) return label;
+      return '<a href="' + href + '" target="_blank" rel="noopener noreferrer">' + label + '</a>';
+    });
+
+    s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    s = s.replace(/__([^_]+)__/g, '<strong>$1</strong>');
+    s = s.replace(/\*([^*\n]+)\*/g, '<em>$1</em>');
+    s = s.replace(/~~([^~]+)~~/g, '<del>$1</del>');
+
+    s = s.replace(/\u0000(\d+)\u0000/g, function (match, index) {
+      return '<code>' + codes[Number(index)] + '</code>';
+    });
+    return s;
+  }
+
+  function isBlank(line) { return /^\s*$/.test(line); }
+  function isFence(line) { return /^\s{0,3}```/.test(line); }
+  function isHeading(line) { return /^\s{0,3}#{1,6}\s+/.test(line); }
+  function isHr(line) { return /^\s{0,3}([-*_])(?:\s*\1){2,}\s*$/.test(line); }
+  function isQuote(line) { return /^\s{0,3}>\s?/.test(line); }
+  function isUl(line) { return /^\s{0,3}[-*+]\s+/.test(line); }
+  function isOl(line) { return /^\s{0,3}\d+[.)]\s+/.test(line); }
+
+  function startsBlock(line) {
+    return isFence(line) || isHeading(line) || isHr(line) || isQuote(line) || isUl(line) || isOl(line);
+  }
+
+  function parseBlocks(lines) {
+    var out = [];
+    var i = 0;
+
+    while (i < lines.length) {
+      var line = lines[i];
+
+      if (isBlank(line)) {
+        i++;
+        continue;
+      }
+
+      // 围栏代码块
+      var fenceMatch = /^\s{0,3}```\s*([\w-]*)\s*$/.exec(line);
+      if (fenceMatch) {
+        var buf = [];
+        i++;
+        while (i < lines.length && !/^\s{0,3}```\s*$/.test(lines[i])) {
+          buf.push(lines[i]);
+          i++;
+        }
+        if (i < lines.length) i++;
+        var lang = escapeHtml(fenceMatch[1] || '');
+        out.push(
+          '<pre><code' + (lang ? ' class="language-' + lang + '"' : '') + '>' +
+          escapeHtml(buf.join('\n')) +
+          '</code></pre>'
+        );
+        continue;
+      }
+
+      // 标题
+      var headingMatch = /^\s{0,3}(#{1,6})\s+(.*)$/.exec(line);
+      if (headingMatch) {
+        var level = headingMatch[1].length;
+        var content = headingMatch[2].replace(/\s+#+\s*$/, '').trim();
+        out.push('<h' + level + '>' + renderInline(content) + '</h' + level + '>');
+        i++;
+        continue;
+      }
+
+      // 分割线
+      if (isHr(line)) {
+        out.push('<hr>');
+        i++;
+        continue;
+      }
+
+      // 引用：去掉 > 前缀后递归解析，块内仍走同一套转义
+      if (isQuote(line)) {
+        var quoted = [];
+        while (i < lines.length && isQuote(lines[i])) {
+          quoted.push(lines[i].replace(/^\s{0,3}>\s?/, ''));
+          i++;
+        }
+        out.push('<blockquote>' + parseBlocks(quoted).join('') + '</blockquote>');
+        continue;
+      }
+
+      // 无序列表
+      if (isUl(line)) {
+        var ulItems = [];
+        while (i < lines.length && isUl(lines[i])) {
+          ulItems.push('<li>' + renderInline(lines[i].replace(/^\s{0,3}[-*+]\s+/, '')) + '</li>');
+          i++;
+        }
+        out.push('<ul>' + ulItems.join('') + '</ul>');
+        continue;
+      }
+
+      // 有序列表
+      if (isOl(line)) {
+        var startMatch = /^\s{0,3}(\d+)[.)]\s+/.exec(line);
+        var start = Number(startMatch[1]);
+        var olItems = [];
+        while (i < lines.length && isOl(lines[i])) {
+          olItems.push('<li>' + renderInline(lines[i].replace(/^\s{0,3}\d+[.)]\s+/, '')) + '</li>');
+          i++;
+        }
+        out.push('<ol' + (start !== 1 ? ' start="' + start + '"' : '') + '>' + olItems.join('') + '</ol>');
+        continue;
+      }
+
+      // 段落：连续非空行合并，行间用 <br>
+      var para = [];
+      while (i < lines.length && !isBlank(lines[i]) && !startsBlock(lines[i])) {
+        para.push(lines[i]);
+        i++;
+      }
+      if (para.length === 0) {
+        i++;
+        continue;
+      }
+      out.push('<p>' + para.map(renderInline).join('<br>') + '</p>');
+    }
+
+    return out;
+  }
+
+  function renderMarkdown(source) {
+    var lines = String(source).replace(/\r\n?/g, '\n').split('\n');
+    return parseBlocks(lines).join('');
+  }
+
+  /* ---------- 预览与计数 ---------- */
+
+  function updateCounter(source) {
+    var lines = source === '' ? 0 : source.split('\n').length;
+    counterEl.textContent = source.length + ' 字符 · ' + lines + ' 行';
+  }
+
+  function render() {
+    var source = editor.value;
+    // 所有进入 innerHTML 的片段都来自上面的转义 + 白名单标签，不接受原始 HTML
+    preview.innerHTML = renderMarkdown(source);
+    updateCounter(source);
+  }
+
+  /* ---------- 草稿自动保存（localStorage） ---------- */
+
+  var saveTimer = null;
+
+  function persist() {
+    var now = new Date();
+    try {
+      localStorage.setItem(STORAGE_KEY, editor.value);
+      statusEl.textContent = '草稿已保存 ' + now.toLocaleTimeString('zh-CN', { hour12: false });
+    } catch (err) {
+      statusEl.textContent = '草稿保存失败：本地存储不可用';
+    }
+    saveTimer = null;
+  }
+
+  function save(immediate) {
+    if (saveTimer) clearTimeout(saveTimer);
+    if (immediate) {
+      persist();
+      return;
+    }
+    saveTimer = setTimeout(persist, 300);
+  }
+
+  function loadDraft() {
+    try {
+      var stored = localStorage.getItem(STORAGE_KEY);
+      if (stored !== null) {
+        editor.value = stored;
+        return true;
+      }
+    } catch (err) {
+      /* 本地存储不可用时退回示例内容，不影响编辑与导出 */
+    }
+    editor.value = SAMPLE;
+    return false;
+  }
+
+  /* ---------- 导出 ---------- */
+
+  function download(filename, content, mime) {
+    var blob = new Blob([content], { type: mime });
+    var url = URL.createObjectURL(blob);
+    var link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  }
+
+  function buildStandaloneHtml() {
+    var body = renderMarkdown(editor.value);
+    return [
+      '<!DOCTYPE html>',
+      '<html lang="zh-CN">',
+      '<head>',
+      '<meta charset="UTF-8">',
+      '<meta name="viewport" content="width=device-width, initial-scale=1">',
+      '<title>Markdown 导出</title>',
+      '<style>' + pageStyle + '</style>',
+      '</head>',
+      '<body class="export">',
+      '<article class="markdown-body">',
+      body,
+      '</article>',
+      '</body>',
+      '</html>',
+      ''
+    ].join('\n');
+  }
+
+  function exportMarkdown() {
+    download('markdown-draft.md', editor.value, 'text/markdown;charset=utf-8');
+    statusEl.textContent = '已导出 markdown-draft.md';
+  }
+
+  function exportHtml() {
+    download('markdown-export.html', buildStandaloneHtml(), 'text/html;charset=utf-8');
+    statusEl.textContent = '已导出 markdown-export.html';
+  }
+
+  function clearDraft() {
+    if (editor.value === '') {
+      editor.focus();
+      return;
+    }
+    if (!window.confirm('清空当前草稿？清空后无法恢复。')) return;
+    editor.value = '';
+    render();
+    save(true);
+    editor.focus();
+  }
+
+  /* ---------- 启动 ---------- */
+
+  var restored = loadDraft();
+  render();
+  statusEl.textContent = restored ? '已恢复本地草稿' : '已载入示例，可直接编辑';
+
+  editor.addEventListener('input', function () {
+    statusEl.textContent = '编辑中…';
+    render();
+    save(false);
+  });
+
+  document.getElementById('btn-export-md').addEventListener('click', exportMarkdown);
+  document.getElementById('btn-export-html').addEventListener('click', exportHtml);
+  document.getElementById('btn-clear').addEventListener('click', clearDraft);
+
+  window.addEventListener('pagehide', function () { save(true); });
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden') save(true);
+  });
+})();
+</script>
+</body>
+</html>
